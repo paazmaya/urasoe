@@ -1,8 +1,8 @@
 name: Cross-Platform Build
 
 # Ensures the project builds on multiple platforms (Windows, macOS, Linux)
-# - Builds on all platforms for every push and PR
-# - Creates GitHub releases with binaries when a version tag is pushed
+# - Rust CI builds Linux on main pushes and PRs
+# - Builds on all platforms and creates a GitHub release for version tags
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
     # Build the project on multiple operating systems
     name: Build on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    if: matrix.os == 'ubuntu-latest' || startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/')
     permissions:
       contents: read
     strategy:
@@ -40,12 +40,15 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         include:
           - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
             artifact_name: urasoe
             asset_name: urasoe-linux-amd64
           - os: windows-latest
+            target: x86_64-pc-windows-msvc
             artifact_name: urasoe.exe
             asset_name: urasoe-windows-amd64.exe
           - os: macos-latest
+            target: x86_64-apple-darwin
             artifact_name: urasoe
             asset_name: urasoe-macos-amd64
     
@@ -58,24 +61,22 @@ jobs:
         uses: chainguard-actions/dtolnay-rust-toolchain@7b7b95556805186e9eb5b44efdafea3a47dbaa56 # v1
         with:
           toolchain: stable
-      
+          targets: ${{ matrix.target }}
+
       - name: Cache dependencies
-        uses: chainguard-actions/actions-cache@46c2783c2418d3de33490be27a0d86c6268bc4fd # v6.1.0
+        uses: chainguard-actions/Swatinem-rust-cache@b83da835517599f3f42d100dde7195b7edfb9e30 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: cross-platform-${{ matrix.os }}
       
       - name: Build release binary
-        run: cargo build --release
+        run: cargo build --release --target ${{ matrix.target }}
       
       - name: Upload build artifact
         uses: chainguard-actions/actions-upload-artifact@c91615377dcc230c6b156542d25044f9b8d80dd8 # v7.0.2
         with:
           name: ${{ matrix.asset_name }}
-          path: target/release/${{ matrix.artifact_name }}
+          path: target/${{ matrix.target }}/release/${{ matrix.artifact_name }}
+          if-no-files-found: error
 
   # Create GitHub release with assets when a tag is pushed
   # To use: git tag v1.0.0 && git push --tags
@@ -91,23 +92,30 @@ jobs:
         uses: chainguard-actions/actions-download-artifact@d0056a87e7a5e15c79b2dc00f9a66d1aaf86907d # v8.0.2
         with:
           name: urasoe-linux-amd64
-          path: ./
+          path: ./release/linux
       
       - name: Download Windows Build
         uses: chainguard-actions/actions-download-artifact@d0056a87e7a5e15c79b2dc00f9a66d1aaf86907d # v8.0.2
         with:
           name: urasoe-windows-amd64.exe
-          path: ./
+          path: ./release/windows
       
       - name: Download macOS Build
         uses: chainguard-actions/actions-download-artifact@d0056a87e7a5e15c79b2dc00f9a66d1aaf86907d # v8.0.2
         with:
           name: urasoe-macos-amd64
-          path: ./
+          path: ./release/macos
+
+      - name: Name release assets
+        run: |
+          mv release/linux/urasoe urasoe-linux-amd64
+          mv release/windows/urasoe.exe urasoe-windows-amd64.exe
+          mv release/macos/urasoe urasoe-macos-amd64
       
       - name: Create Release and Upload Assets
         uses: chainguard-actions/softprops-action-gh-release@fa3520b7baa59eb7412eccc0538a968e4aec8f75 # v3.0.4
         with:
+          fail_on_unmatched_files: true
           files: |
             ./urasoe-linux-amd64
             ./urasoe-windows-amd64.exe

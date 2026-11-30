@@ -101,6 +101,14 @@ To prevent GPU memory exhaustion when processing multiple images, the applicatio
 - ControlNet extension installed in Stable Diffusion
 - `exiftool -ver`
 
+## CI builds
+
+On main pushes and pull requests, Rust CI runs lint and tests before producing
+debug and release artifacts. Its release binary is also uploaded as
+`urasoe-linux-amd64`; the Cross-Platform Build workflow skips its build on these
+events. Version tags build and publish x86-64 binaries for Linux, Windows and
+macOS.
+
 ## License
 
 [Licensed under the MIT license.](./LICENSE)

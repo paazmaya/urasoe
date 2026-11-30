@@ -43,15 +43,9 @@ jobs:
         with:
           toolchain: stable
           components: clippy
-      
+
       - name: Cache dependencies
-        uses: chainguard-actions/actions-cache@46c2783c2418d3de33490be27a0d86c6268bc4fd # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('**/Cargo.lock') }}
+        uses: chainguard-actions/Swatinem-rust-cache@b83da835517599f3f42d100dde7195b7edfb9e30 # v2.9.3
       
       - name: Run clippy
         run: cargo clippy -- -D warnings
@@ -71,29 +65,29 @@ jobs:
         uses: chainguard-actions/dtolnay-rust-toolchain@7b7b95556805186e9eb5b44efdafea3a47dbaa56 # v1
         with:
           toolchain: stable
-      
-      - name: Cache dependencies
-        uses: chainguard-actions/actions-cache@46c2783c2418d3de33490be27a0d86c6268bc4fd # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
-      
-      - name: Run tests
-        run: cargo test --all
 
-      - name: Generate Code coverage
-        run: |
-          cargo +stable install cargo-llvm-cov
-          cargo llvm-cov --lcov --output-path coverage.info
+      - name: Cache dependencies
+        uses: chainguard-actions/Swatinem-rust-cache@b83da835517599f3f42d100dde7195b7edfb9e30 # v2.9.3
+      
+      - name: Run documentation tests
+        run: cargo test --workspace --doc
+
+      - name: Install cargo binary installer
+        uses: cargo-bins/cargo-binstall@4b6fa09d0d1ef9740a0c332e31b9ae336f97efa0 # v1.28.0
+        with:
+          version: "1.28.0"
+
+      - name: Install cargo-llvm-cov
+        run: cargo binstall --no-confirm --locked cargo-llvm-cov@0.9.2
+
+      - name: Run tests and generate code coverage
+        run: cargo llvm-cov --workspace --lcov --output-path coverage.info
 
       - name: Upload Code coverage to DeepSource
         run: |
           curl -fsSL -o deepsource_install.sh https://deepsource.io/cli
           echo "87fa5949578588c57d21386dea7c0d14bc287a5a7c84d16a17913b4f15906299  deepsource_install.sh" | sha256sum -c -
-          sh ./deepsource_install.sh
+          sh ./deepsource_install.sh v0.10.2
           ./bin/deepsource report --analyzer test-coverage --key rust --value-file ./coverage.info
         env:
           DEEPSOURCE_DSN: ${{ secrets.DEEPSOURCE_DSN }}
@@ -124,15 +118,11 @@ jobs:
         uses: chainguard-actions/dtolnay-rust-toolchain@7b7b95556805186e9eb5b44efdafea3a47dbaa56 # v1
         with:
           toolchain: stable
-      
+
       - name: Cache dependencies
-        uses: chainguard-actions/actions-cache@46c2783c2418d3de33490be27a0d86c6268bc4fd # v6.1.0
+        uses: chainguard-actions/Swatinem-rust-cache@b83da835517599f3f42d100dde7195b7edfb9e30 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-build-${{ matrix.build-mode }}-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ matrix.build-mode }}
       
       - name: Build in ${{ matrix.build-mode }} mode
         run: cargo build ${{ matrix.build-mode == 'release' && '--release' || '' }}
@@ -145,3 +135,11 @@ jobs:
             target/${{ matrix.build-mode }}/urasoe
             target/${{ matrix.build-mode }}/urasoe.exe
           if-no-files-found: ignore
+
+      - name: Upload Linux release artifact
+        if: matrix.build-mode == 'release'
+        uses: chainguard-actions/actions-upload-artifact@c91615377dcc230c6b156542d25044f9b8d80dd8 # v7.0.2
+        with:
+          name: urasoe-linux-amd64
+          path: target/release/urasoe
+          if-no-files-found: error

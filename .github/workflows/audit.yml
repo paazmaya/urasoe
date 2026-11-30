@@ -41,9 +41,11 @@ jobs:
 
       - name: Install cargo binary installer
         uses: cargo-bins/cargo-binstall@4b6fa09d0d1ef9740a0c332e31b9ae336f97efa0 # v1.28.0
+        with:
+          version: "1.28.0"
 
       - name: Install cargo-audit
-        run: cargo binstall --no-confirm cargo-audit
+        run: cargo binstall --no-confirm --locked cargo-audit@0.23.0
       
       - name: Run cargo-audit
         run: cargo audit --deny warnings
