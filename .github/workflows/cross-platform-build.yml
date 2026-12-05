@@ -113,7 +113,7 @@ jobs:
           mv release/macos/urasoe urasoe-macos-amd64
       
       - name: Create Release and Upload Assets
-        uses: chainguard-actions/softprops-action-gh-release@fa3520b7baa59eb7412eccc0538a968e4aec8f75 # v3.0.4
+        uses: chainguard-actions/softprops-action-gh-release@8b77dc5c4304c94bd6c4385c52a6f035af7bf20b # v3.0.5
         with:
           fail_on_unmatched_files: true
           files: |
