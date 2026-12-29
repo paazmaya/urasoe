@@ -1,12 +1,16 @@
 # urasoe (浦添)
 
-[![Rust CI](https://github.com/paazmaya/urasoe/actions/workflows/rust.yml/badge.svg)](https://github.com/paazmaya/urasoe/actions/workflows/rust.yml)
-[![Cross-Platform Build](https://github.com/paazmaya/urasoe/actions/workflows/cross-platform-build.yml/badge.svg)](https://github.com/paazmaya/urasoe/actions/workflows/cross-platform-build.yml)
-[![Security Audit](https://github.com/paazmaya/urasoe/actions/workflows/audit.yml/badge.svg)](https://github.com/paazmaya/urasoe/actions/workflows/audit.yml)
+[![CI](https://github.com/paazmaya/urasoe/actions/workflows/ci.yml/badge.svg)](https://github.com/paazmaya/urasoe/actions/workflows/ci.yml)
 [![DeepSource](https://app.deepsource.com/gh/paazmaya/urasoe.svg/?label=active+issues&show_trend=true&token=AOeYFYo9zWVacb1YM7XOWak5)](https://app.deepsource.com/gh/paazmaya/urasoe/)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/5944a29806e44e899e33c23ae3734a7e)](https://app.codacy.com/gh/paazmaya/urasoe/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 
 A Rust utility that reads images from a directory, then uses locally running Stable Diffusion Automatic1111 and its ControlNet plugin to generate images that mimic the shapes and features of the originals.
+
+## Background for the project name
+
+The project name `urasoe` (浦添) comes from Urasoe, a city in Okinawa whose history is connected to the Ryukyu Kingdom. The name reflects the creator's interest in Okinawan history, culture, and martial arts.
+
+[Read more about why these martial arts are important for me at `karatejukka.fi`.](https://karatejukka.fi)
 
 ## Features
 
@@ -108,6 +112,10 @@ debug and release artifacts. Its release binary is also uploaded as
 `urasoe-linux-amd64`; the Cross-Platform Build workflow skips its build on these
 events. Version tags build and publish x86-64 binaries for Linux, Windows and
 macOS.
+
+## Version history
+
+[Changes happening across different versions and upcoming changes are tracked in the `CHANGELOG.md` file.](CHANGELOG.md)
 
 ## License
 

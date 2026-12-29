@@ -1,0 +1,189 @@
+name: CI
+
+on:
+  schedule:
+    - cron: "0 0 * * 0"
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore:
+      - "**.md"
+      - "LICENSE*"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "LICENSE*"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions: {}
+
+jobs:
+  quality:
+    name: Lint, audit, test, and build
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: chainguard-actions/actions-checkout@37298d8de412b35988dd165ffae45f45b329d365 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install stable toolchain
+        uses: chainguard-actions/dtolnay-rust-toolchain@7b7b95556805186e9eb5b44efdafea3a47dbaa56 # v1
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Cache dependencies
+        uses: chainguard-actions/Swatinem-rust-cache@b83da835517599f3f42d100dde7195b7edfb9e30 # v2.9.3
+
+      - name: Install cargo-binstall
+        uses: cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222 # v1.31.0
+        with:
+          version: "1.30.0"
+
+      - name: Install audit and coverage tools
+        run: cargo binstall --no-confirm --locked cargo-audit@0.23.0 cargo-llvm-cov@0.9.2
+
+      - name: Run Clippy
+        run: cargo clippy -- -D warnings
+
+      - name: Audit dependencies
+        run: cargo audit --deny warnings
+
+      - name: Run documentation tests
+        run: cargo test --workspace --doc
+
+      - name: Run tests and generate coverage
+        run: cargo llvm-cov --workspace --lcov --output-path coverage.info
+
+      - name: Build debug binary
+        run: cargo build
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Upload debug artifact
+        uses: chainguard-actions/actions-upload-artifact@c91615377dcc230c6b156542d25044f9b8d80dd8 # v7.0.2
+        with:
+          name: urasoe-debug
+          path: target/debug/urasoe
+          if-no-files-found: error
+
+      - name: Upload Linux release artifact
+        uses: chainguard-actions/actions-upload-artifact@c91615377dcc230c6b156542d25044f9b8d80dd8 # v7.0.2
+        with:
+          name: urasoe-linux-amd64
+          path: target/release/urasoe
+          if-no-files-found: error
+
+      - name: Upload coverage to DeepSource
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          curl -fsSL -o deepsource_install.sh https://deepsource.io/cli
+          echo "87fa5949578588c57d21386dea7c0d14bc287a5a7c84d16a17913b4f15906299  deepsource_install.sh" | sha256sum -c -
+          sh ./deepsource_install.sh v0.10.2
+          ./bin/deepsource report --analyzer test-coverage --key rust --value-file ./coverage.info
+        env:
+          DEEPSOURCE_DSN: ${{ secrets.DEEPSOURCE_DSN }}
+
+      - name: Upload coverage to Codacy
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: codacy/codacy-coverage-reporter-action@89d6c85cfafaec52c72b6c5e8b2878d33104c699 # v1.3.0
+        with:
+          project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
+          coverage-reports: coverage.info
+
+  tagged-native-builds:
+    name: Build on ${{ matrix.os }}
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+            artifact_name: urasoe.exe
+            asset_name: urasoe-windows-amd64.exe
+          - os: macos-15
+            target: x86_64-apple-darwin
+            artifact_name: urasoe
+            asset_name: urasoe-macos-amd64
+    steps:
+      - name: Check out repository
+        uses: chainguard-actions/actions-checkout@37298d8de412b35988dd165ffae45f45b329d365 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install stable toolchain
+        uses: chainguard-actions/dtolnay-rust-toolchain@7b7b95556805186e9eb5b44efdafea3a47dbaa56 # v1
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+
+      - name: Cache dependencies
+        uses: chainguard-actions/Swatinem-rust-cache@b83da835517599f3f42d100dde7195b7edfb9e30 # v2.9.3
+        with:
+          key: cross-platform-${{ matrix.os }}
+
+      - name: Build release binary
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Upload build artifact
+        uses: chainguard-actions/actions-upload-artifact@c91615377dcc230c6b156542d25044f9b8d80dd8 # v7.0.2
+        with:
+          name: ${{ matrix.asset_name }}
+          path: target/${{ matrix.target }}/release/${{ matrix.artifact_name }}
+          if-no-files-found: error
+
+  release:
+    name: Create release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [quality, tagged-native-builds]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download Linux build
+        uses: chainguard-actions/actions-download-artifact@d0056a87e7a5e15c79b2dc00f9a66d1aaf86907d # v8.0.2
+        with:
+          name: urasoe-linux-amd64
+          path: ./release/linux
+
+      - name: Download Windows build
+        uses: chainguard-actions/actions-download-artifact@d0056a87e7a5e15c79b2dc00f9a66d1aaf86907d # v8.0.2
+        with:
+          name: urasoe-windows-amd64.exe
+          path: ./release/windows
+
+      - name: Download macOS build
+        uses: chainguard-actions/actions-download-artifact@d0056a87e7a5e15c79b2dc00f9a66d1aaf86907d # v8.0.2
+        with:
+          name: urasoe-macos-amd64
+          path: ./release/macos
+
+      - name: Name release assets
+        run: |
+          mv release/linux/urasoe urasoe-linux-amd64
+          mv release/windows/urasoe.exe urasoe-windows-amd64.exe
+          mv release/macos/urasoe urasoe-macos-amd64
+
+      - name: Create release and upload assets
+        uses: chainguard-actions/softprops-action-gh-release@cd427f2d4ed7807a5d2de870a3e8aa97d9798ee9 # v3.0.6
+        with:
+          fail_on_unmatched_files: true
+          files: |
+            ./urasoe-linux-amd64
+            ./urasoe-windows-amd64.exe
+            ./urasoe-macos-amd64
